@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Script from "next/script";
 import { apiFetch } from "@/lib/api";
-import { getUser, getUserToken, setUserSession } from "@/lib/auth";
+import { getUser, getUserToken, setUserSession, takeSessionExpiredNotice } from "@/lib/auth";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -44,6 +44,8 @@ export default function LoginPage() {
     if (token && user) {
       if (user.phone) router.replace("/");
       else setNeedsPhone(true);
+    } else if (takeSessionExpiredNotice("user")) {
+      setError("Your session expired. Please sign in again.");
     }
   }, [router]);
 

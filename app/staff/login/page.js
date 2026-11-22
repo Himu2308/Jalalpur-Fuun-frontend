@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
-import { clearWorkerSession, getWorker, getWorkerToken, setWorkerSession } from "@/lib/auth";
+import { clearWorkerSession, getWorker, getWorkerToken, setWorkerSession, takeSessionExpiredNotice } from "@/lib/auth";
 import QrScanner from "@/components/QrScanner";
 import CounterSale from "@/components/counter/CounterSale";
 import CounterSalesList from "@/components/counter/CounterSalesList";
@@ -27,6 +27,8 @@ export default function StaffLoginPage() {
     if (token && currentWorker) {
       setWorker(currentWorker);
       refreshWorker();
+    } else if (takeSessionExpiredNotice("staff")) {
+      setLoginError("Your session expired or the admin logged you out. Please sign in again.");
     }
   }, []);
 

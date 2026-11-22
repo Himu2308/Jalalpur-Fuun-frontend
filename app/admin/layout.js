@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { clearAdminSession, getAdminToken, setAdminSession } from "@/lib/auth";
+import { clearAdminSession, getAdminToken, setAdminSession, takeSessionExpiredNotice } from "@/lib/auth";
 
 const NAV_ITEMS = [
   {
@@ -66,6 +66,11 @@ function AdminLogin({ onLoggedIn }) {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+  const [expired, setExpired] = useState(false);
+
+  useEffect(() => {
+    setExpired(takeSessionExpiredNotice("admin"));
+  }, []);
 
   async function login(e) {
     e.preventDefault();
@@ -99,6 +104,9 @@ function AdminLogin({ onLoggedIn }) {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
+          {expired && !loginError && (
+            <p className="error-text">Your session expired or you were logged out. Please log in again.</p>
+          )}
           {loginError && <p className="error-text">{loginError}</p>}
           <button className="btn" type="submit" disabled={loggingIn}>
             {loggingIn ? "Checking..." : "Unlock"}
@@ -115,8 +123,21 @@ export default function AdminLayout({ children }) {
   const [authed, setAuthed] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // A saved token isn't enough: confirm with the server before showing the dashboard, so an expired or
+  // revoked session lands on the login form instead of buttons that all fail. (A 401 here is handled by
+  // apiFetch, which clears the session and reloads into the login form.)
   useEffect(() => {
-    setAuthed(Boolean(getAdminToken()));
+    const token = getAdminToken();
+    if (!token) {
+      setAuthed(false);
+      return;
+    }
+    apiFetch("/auth/admin-me", { token })
+      .then(() => setAuthed(true))
+      .catch((err) => {
+        // Offline / server unreachable: don't lock the admin out, the pages show their own errors.
+        if (err.status !== 401) setAuthed(true);
+      });
   }, []);
 
   useEffect(() => {
