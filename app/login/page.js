@@ -28,6 +28,17 @@ function AdventureScene() {
   );
 }
 
+function GoogleLogo() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5Z" />
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7Z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44Z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.3-.4-3.5Z" />
+    </svg>
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const buttonRef = useRef(null);
@@ -37,6 +48,28 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [loginPhone, setLoginPhone] = useState("");
+  const [phoneLoggingIn, setPhoneLoggingIn] = useState(false);
+  // Inside the Android app, Google sign-in is done natively; the page asks the app to start it.
+  const [inAndroidApp, setInAndroidApp] = useState(false);
+
+  useEffect(() => {
+    if (!window.JalalpurAndroid?.googleSignIn) return;
+    setInAndroidApp(true);
+    window.onNativeGoogleError = (message) => {
+      setSigningIn(false);
+      setError(message || ""); // empty = the user closed the Google picker
+    };
+    return () => {
+      delete window.onNativeGoogleError;
+    };
+  }, []);
+
+  function startNativeGoogle() {
+    setError("");
+    setSigningIn(true);
+    window.JalalpurAndroid.googleSignIn();
+  }
 
   useEffect(() => {
     const token = getUserToken();
@@ -50,7 +83,7 @@ export default function LoginPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!scriptReady || needsPhone || !buttonRef.current || !window.google || !GOOGLE_CLIENT_ID) return;
+    if (inAndroidApp || !scriptReady || needsPhone || !buttonRef.current || !window.google || !GOOGLE_CLIENT_ID) return;
 
     window.google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
@@ -67,7 +100,7 @@ export default function LoginPage() {
       logo_alignment: "left",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scriptReady, needsPhone]);
+  }, [scriptReady, needsPhone, inAndroidApp]);
 
   async function handleGoogleCredential(response) {
     setError("");
@@ -84,6 +117,26 @@ export default function LoginPage() {
       setError(err.message || "Google sign-in failed. Please try again.");
     } finally {
       setSigningIn(false);
+    }
+  }
+
+  // Mobile-number login (no OTP yet): opens the account for this number, or creates one.
+  async function submitPhoneLogin(event) {
+    event.preventDefault();
+    setError("");
+    if (!/^[6-9][0-9]{9}$/.test(loginPhone)) {
+      setError("Enter a valid 10-digit Indian mobile number");
+      return;
+    }
+    setPhoneLoggingIn(true);
+    try {
+      const data = await apiFetch("/auth/phone-login", { method: "POST", body: { phone: loginPhone } });
+      setUserSession(data.token, data.user);
+      router.replace("/");
+    } catch (err) {
+      setError(err.message || "Could not sign you in. Please try again.");
+    } finally {
+      setPhoneLoggingIn(false);
     }
   }
 
@@ -147,19 +200,40 @@ export default function LoginPage() {
                 <p>Continue to explore the fun</p>
               </div>
 
-              <div className="google-button-wrap">
-                {!scriptReady && !error && <div className="google-button-skeleton"><span className="login-spinner" /> Loading secure sign-in…</div>}
-                {signingIn && <div className="login-button-overlay"><span className="login-spinner" /> Signing you in…</div>}
-                <div ref={buttonRef} className={scriptReady ? "" : "hidden"} />
-              </div>
+              {inAndroidApp ? (
+                <button type="button" className="native-google-btn" onClick={startNativeGoogle} disabled={signingIn}>
+                  {signingIn ? <><span className="login-spinner" /> Signing you in…</> : <><GoogleLogo /> Continue with Google</>}
+                </button>
+              ) : (
+                <div className="google-button-wrap">
+                  {!scriptReady && !error && <div className="google-button-skeleton"><span className="login-spinner" /> Loading secure sign-in…</div>}
+                  {signingIn && <div className="login-button-overlay"><span className="login-spinner" /> Signing you in…</div>}
+                  <div ref={buttonRef} className={scriptReady ? "" : "hidden"} />
+                </div>
+              )}
 
-              {!GOOGLE_CLIENT_ID && <p className="login-error">Google sign-in needs a client ID in the app configuration.</p>}
-              <div className="login-divider"><span>QUICK • EASY • SECURE</span></div>
-              <div className="login-perks">
-                <span><i>✓</i> Instant tickets</span>
-                <span><i>✓</i> Easy rebooking</span>
-                <span><i>✓</i> Secure checkout</span>
-              </div>
+              {!GOOGLE_CLIENT_ID && !inAndroidApp && <p className="login-error">Google sign-in needs a client ID in the app configuration.</p>}
+              <div className="login-divider"><span>OR USE YOUR MOBILE NUMBER</span></div>
+
+              <form onSubmit={submitPhoneLogin} className="login-phone-login">
+                <div className="login-phone-input">
+                  <span>+91</span>
+                  <input
+                    id="login-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    placeholder="10-digit mobile number"
+                    aria-label="Mobile number"
+                    maxLength={10}
+                    value={loginPhone}
+                    onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  />
+                </div>
+                <button className="login-continue" type="submit" disabled={phoneLoggingIn || loginPhone.length !== 10}>
+                  {phoneLoggingIn ? <><span className="login-spinner" /> Signing in…</> : <>Continue <span>→</span></>}
+                </button>
+              </form>
             </>
           ) : (
             <form onSubmit={submitPhone} className="login-phone-form">

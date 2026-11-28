@@ -5,15 +5,12 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
@@ -32,6 +29,11 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 
+/**
+ * Shows the customer website full-screen. The login page draws its own "Continue with Google" button
+ * (and the mobile-number option); when tapped it calls JalalpurAndroid.googleSignIn(), and this activity
+ * runs native Google Sign-In, exchanges the ID token with the backend, and installs the session in the page.
+ */
 public class MainActivity extends Activity {
     private static final int GOOGLE_SIGN_IN = 4107;
     private static final String LOGIN_URL = "https://jalalpur-fuun-frontend.onrender.com/login";
@@ -40,8 +42,15 @@ public class MainActivity extends Activity {
     private static final String WEB_CLIENT_ID = "676087519308-973qhinqr41dq851utmqgjmalotj4t4t.apps.googleusercontent.com";
 
     private WebView webView;
-    private Button signInButton;
     private GoogleSignInClient googleClient;
+
+    /** Called from the login page's JavaScript. Only our own site is ever loaded in this WebView. */
+    private class LoginBridge {
+        @JavascriptInterface
+        public void googleSignIn() {
+            runOnUiThread(() -> startActivityForResult(googleClient.getSignInIntent(), GOOGLE_SIGN_IN));
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,29 +58,14 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.rgb(124, 45, 18));
         getWindow().setNavigationBarColor(Color.rgb(67, 20, 7));
 
-        FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
-        root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
-
-        signInButton = new Button(this);
-        signInButton.setText("Continue with Google");
-        signInButton.setTextSize(16);
-        signInButton.setTextColor(Color.rgb(67, 20, 7));
-        signInButton.setAllCaps(false);
-        signInButton.setBackgroundColor(Color.WHITE);
-        int margin = dp(28);
-        FrameLayout.LayoutParams buttonLayout = new FrameLayout.LayoutParams(-1, dp(54));
-        buttonLayout.gravity = Gravity.BOTTOM;
-        buttonLayout.setMargins(margin, 0, margin, dp(150));
-        root.addView(signInButton, buttonLayout);
-        setContentView(root);
+        setContentView(webView);
 
         GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestIdToken(WEB_CLIENT_ID)
             .build();
         googleClient = GoogleSignIn.getClient(this, options);
-        signInButton.setOnClickListener(v -> startActivityForResult(googleClient.getSignInIntent(), GOOGLE_SIGN_IN));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -80,30 +74,9 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         CookieManager.getInstance().setAcceptCookie(true);
+        webView.addJavascriptInterface(new LoginBridge(), "JalalpurAndroid");
 
         webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                boolean login = url.startsWith(LOGIN_URL);
-                if (!login) {
-                    signInButton.setVisibility(View.GONE);
-                    return;
-                }
-                view.evaluateJavascript(
-                    "(()=>{" +
-                        "const clean=()=>{" +
-                            "document.querySelector('.google-button-wrap')?.setAttribute('style','visibility:hidden;height:58px');" +
-                            "document.querySelectorAll('.login-error').forEach(el=>{" +
-                                "if(el.textContent.includes('Could not load Google sign-in'))el.style.display='none';" +
-                            "});" +
-                        "};" +
-                        "clean();const observer=new MutationObserver(clean);observer.observe(document.body,{childList:true,subtree:true});" +
-                        "setTimeout(()=>observer.disconnect(),10000);" +
-                        "return Boolean(localStorage.getItem('userToken'));" +
-                    "})()",
-                    result -> signInButton.setVisibility("true".equals(result) ? View.GONE : View.VISIBLE));
-            }
-
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -125,15 +98,16 @@ public class MainActivity extends Activity {
             GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class);
             exchangeGoogleToken(account.getIdToken());
         } catch (ApiException error) {
-            signInButton.setEnabled(true);
-            Toast.makeText(this, "Google sign-in failed (code " + error.getStatusCode() + ")", Toast.LENGTH_LONG).show();
+            // 12501 = the user closed the Google account picker
+            reportError(error.getStatusCode() == 12501 ? "" : "Google sign-in failed (code " + error.getStatusCode() + ")");
         }
     }
 
     private void exchangeGoogleToken(String idToken) {
-        if (idToken == null) return;
-        signInButton.setEnabled(false);
-        signInButton.setText("Signing you in…");
+        if (idToken == null) {
+            reportError("Google sign-in failed. Please try again.");
+            return;
+        }
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
                 HttpURLConnection connection = (HttpURLConnection) new URL(API_URL + "/auth/google").openConnection();
@@ -156,24 +130,27 @@ public class MainActivity extends Activity {
                 JSONObject user = response.getJSONObject("user");
                 runOnUiThread(() -> installSession(token, user));
             } catch (Exception error) {
-                runOnUiThread(() -> {
-                    signInButton.setEnabled(true);
-                    signInButton.setText("Continue with Google");
-                    Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show();
-                });
+                runOnUiThread(() -> reportError(error.getMessage()));
             }
         });
     }
 
-    private void installSession(String token, JSONObject user) {
-        signInButton.setVisibility(View.GONE);
-        String script = "localStorage.setItem('userToken'," + JSONObject.quote(token) + ");" +
-            "localStorage.setItem('user'," + JSONObject.quote(user.toString()) + ");" +
-            "location.replace(" + JSONObject.quote(user.optString("phone").isEmpty() ? "/login" : "/") + ");";
-        webView.evaluateJavascript(script, null);
+    /** Tells the login page sign-in stopped (clears its spinner). An empty message means the user cancelled. */
+    private void reportError(String message) {
+        if (message != null && !message.isEmpty()) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        webView.evaluateJavascript(
+            "window.onNativeGoogleError&&window.onNativeGoogleError(" + JSONObject.quote(message == null ? "" : message) + ");",
+            null);
     }
 
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private void installSession(String token, JSONObject user) {
+        // optString turns JSON null into the text "null", so check for a real phone number explicitly.
+        boolean hasPhone = !user.isNull("phone") && !user.optString("phone").isEmpty();
+        String script = "localStorage.setItem('userToken'," + JSONObject.quote(token) + ");" +
+            "localStorage.setItem('user'," + JSONObject.quote(user.toString()) + ");" +
+            "location.replace(" + JSONObject.quote(hasPhone ? "/" : "/login") + ");";
+        webView.evaluateJavascript(script, null);
+    }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
