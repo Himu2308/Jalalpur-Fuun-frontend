@@ -176,10 +176,10 @@ export default function LoginPage() {
         <header className="login-brand login-reveal">
           <Image
             className="login-brand-logo"
-            src="/jalalpur-logo.png"
-            alt="Jalalpur Fuun"
-            width={700}
-            height={354}
+            src="/jlp-arena-logo.png"
+            alt="JLP Arena"
+            width={512}
+            height={512}
             priority
           />
         </header>

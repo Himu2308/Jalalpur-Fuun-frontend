@@ -218,7 +218,7 @@ export default function HomePage() {
       <nav className={`lp-nav ${navSolid ? "solid" : ""}`}>
         <div className="lp-wrap lp-nav-row">
           <a className="lp-logo" href="#top" aria-label="Jalalpur Fuun home">
-            <Image src="/jalalpur-logo.png" alt="Jalalpur Fuun" width={700} height={354} priority />
+            <Image src="/jlp-arena-logo.png" alt="JLP Arena" width={512} height={512} priority />
           </a>
           <ul>
             <li><a href="#rides">Rides</a></li>

@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/app_icon"
+        android:icon="@drawable/app_logo"
         android:label="Jalalpur Fun User Log"
         android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
