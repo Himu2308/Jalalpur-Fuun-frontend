@@ -227,6 +227,11 @@ function BookingDetail({ id, onBack }) {
           </div>
         </div>
         {booking.razorpayPaymentId && <p className="muted m-0 mt-2 font-mono text-xs">{booking.razorpayPaymentId}</p>}
+        {booking.discount > 0 && (
+          <p className="m-0 mt-2 text-sm font-semibold" style={{ color: "var(--color-success)" }}>
+            Offer {booking.offerCode}: −{rupees(booking.discount)} (list price {rupees(booking.subtotal)})
+          </p>
+        )}
 
         <div className="mt-4 grid grid-cols-3 gap-2">
           {[

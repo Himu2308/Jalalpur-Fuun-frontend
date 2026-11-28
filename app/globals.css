@@ -873,3 +873,39 @@ a.booking-card:active { transform: scale(.985); box-shadow: 0 4px 14px #52200d0c
 @media (prefers-reduced-motion: reduce) {
   .lp-slide { transition: opacity .3s; transform: none; }
 }
+
+/* ---------- Checkout: offers & coupons ---------- */
+.checkout-offers { margin-top: 18px; padding: 15px; border: 1px dashed #f0b99d; border-radius: 19px; background: #fff8f3; }
+.checkout-offers .checkout-summary-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.checkout-offers .checkout-summary-heading i { font-style: normal; padding: 2px 8px; border-radius: 99px; background: #dcfce7; color: #15803d; font-size: .55rem; font-weight: 800; }
+.co-code { display: flex; gap: 8px; }
+.co-code input { min-width: 0; flex: 1; height: 44px; padding: 0 14px; border: 1.5px solid #ecd3c6; border-radius: 13px; background: #fff; color: #431407; font: 700 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+.co-code input:focus { outline: none; border-color: #ea580c; box-shadow: 0 0 0 3px #fb923c22; }
+.co-code button, .co-offer button { flex-shrink: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: #c2410c; color: #fff; font-weight: 800; font-size: .78rem; cursor: pointer; }
+.co-code button:disabled, .co-offer button:disabled { opacity: .5; cursor: not-allowed; }
+.co-list { display: grid; gap: 8px; margin-top: 10px; }
+.co-offer { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid #f1dccf; border-radius: 14px; background: #fff; }
+.co-offer > div { min-width: 0; flex: 1; }
+.co-offer strong { display: block; color: #431407; font-size: .8rem; }
+.co-offer small { display: block; margin-top: 1px; color: #8a6c61; font-size: .68rem; }
+.co-offer code { display: inline-block; margin-top: 5px; padding: 2px 8px; border: 1px dashed #ea580c; border-radius: 7px; color: #c2410c; font-size: .66rem; font-weight: 800; letter-spacing: .06em; }
+.co-offer button { height: 36px; padding: 0 14px; background: #fff; color: #c2410c; border: 1.5px solid #c2410c; }
+.co-applied { display: flex; align-items: center; gap: 11px; padding: 12px; border-radius: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; }
+.co-applied-icon { display: grid; width: 34px; height: 34px; flex-shrink: 0; place-items: center; border-radius: 50%; background: #16a34a; color: #fff; font-weight: 900; }
+.co-applied > div { min-width: 0; flex: 1; }
+.co-applied strong { display: block; color: #14532d; font-size: .82rem; }
+.co-applied small { color: #15803d; font-size: .7rem; }
+.co-applied button { border: 0; background: none; color: #b91c1c; font-weight: 800; font-size: .74rem; cursor: pointer; }
+.co-error { margin: 8px 2px 0; color: #b42318; font-size: .72rem; font-weight: 600; }
+.checkout-summary > .co-discount-line { color: #15803d; }
+.checkout-summary > .co-discount-line > strong { color: #15803d; }
+
+/* ---------- Admin → Offers ---------- */
+.offer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); }
+.offer-row.off { opacity: .65; }
+.offer-row.editing { border-color: var(--color-primary); background: #fff6ef; }
+.offer-code { padding: 2px 8px; border: 1px dashed var(--color-primary); border-radius: 7px; color: var(--color-primary-dark); font-weight: 800; font-size: .8rem; letter-spacing: .05em; }
+.offer-chip { padding: 2px 8px; border-radius: 999px; background: #fff1e6; color: #9a3412; font-size: .7rem; font-weight: 700; }
+.offer-chip.dark { background: #1c2430; color: #fff; }
+.offer-chip.grey { background: #eef0ec; color: var(--color-ink-muted); }
+.booking-saved { display: block; margin-top: 2px; color: #15803d !important; font-weight: 800; }

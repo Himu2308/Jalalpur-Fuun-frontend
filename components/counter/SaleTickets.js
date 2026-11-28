@@ -22,6 +22,11 @@ export default function SaleTickets({ sale, onDone, doneLabel = "New sale", just
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="m-0 text-sm font-bold">Sale #{sale.id} · {rupees(sale.total)}</p>
+            {sale.discount > 0 && (
+              <p className="m-0 text-xs font-semibold" style={{ color: "var(--color-success)" }}>
+                Offer {sale.offerCode}: −{rupees(sale.discount)}
+              </p>
+            )}
             <p className="muted m-0">
               {PAYMENT_LABELS[sale.paymentMethod]}
               {sale.paymentMethod === "split" && ` (cash ${rupees(sale.cashAmount)} + UPI ${rupees(sale.upiAmount)})`}

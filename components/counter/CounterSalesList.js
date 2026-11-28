@@ -149,6 +149,11 @@ export default function CounterSalesList({ token, isAdmin = false }) {
                           : PAYMENT_LABELS[s.payment_method]}
                       </div>
                       {s.upi_ref && <div className="muted font-mono text-xs">{s.upi_ref}</div>}
+                      {Number(s.discount_amount) > 0 && (
+                        <div className="text-xs font-semibold" style={{ color: "var(--color-success)" }}>
+                          {s.offer_code} −{rupees(s.discount_amount)}
+                        </div>
+                      )}
                       {Number(s.refunded_cash) + Number(s.refunded_upi) > 0 && (
                         <div className="text-xs font-bold text-danger">
                           Refunded {rupees(Number(s.refunded_cash) + Number(s.refunded_upi))}

@@ -23,6 +23,12 @@ export default function CheckoutPage() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [razorpayReady, setRazorpayReady] = useState(false);
+  // Offers: the list shown at checkout, the code being typed, and the applied (server-priced) offer.
+  const [offers, setOffers] = useState([]);
+  const [codeInput, setCodeInput] = useState("");
+  const [applied, setApplied] = useState(null); // { offer: {code,title,summary}, subtotal, discount, total }
+  const [offerError, setOfferError] = useState("");
+  const [applyingCode, setApplyingCode] = useState(null);
 
   useEffect(() => {
     const token = getUserToken();
@@ -38,17 +44,60 @@ export default function CheckoutPage() {
       return;
     }
     setCartState(currentCart);
+    apiFetch("/offers/available")
+      .then((data) => setOffers(data.offers))
+      .catch(() => {}); // offers are optional; checkout works without them
   }, [router]);
+
+  const cartItems = (lines) => lines.map(({ gameKey, variantId, quantity }) => ({ gameKey, variantId, quantity }));
+
+  // Prices the cart with a code on the server. Returns true when it applied.
+  async function applyOffer(code, lines = cart, { quiet = false } = {}) {
+    const clean = String(code || "").trim().toUpperCase();
+    if (!clean) {
+      setOfferError("Enter a coupon code");
+      return false;
+    }
+    setOfferError("");
+    setApplyingCode(clean);
+    try {
+      const data = await apiFetch("/offers/preview", {
+        method: "POST",
+        token: getUserToken(),
+        body: { items: cartItems(lines), code: clean },
+      });
+      setApplied(data);
+      setCodeInput("");
+      return true;
+    } catch (err) {
+      setApplied(null);
+      setOfferError(quiet ? `${clean} was removed: ${err.message}` : err.message || "Could not apply this code");
+      return false;
+    } finally {
+      setApplyingCode(null);
+    }
+  }
+
+  function removeOffer() {
+    setApplied(null);
+    setOfferError("");
+  }
 
   function changeQty(line, delta) {
     const next = updateQuantity(cart, line.gameKey, line.variantId, line.quantity + delta);
     setCartState(next);
     setCart(next);
-    if (next.length === 0) router.replace("/");
+    if (next.length === 0) {
+      router.replace("/");
+      return;
+    }
+    // The cart changed, so re-price the applied offer (it may no longer apply, e.g. buy 3 get 1).
+    if (applied) applyOffer(applied.offer.code, next, { quiet: true });
   }
 
   const totalTickets = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
-  const total = useMemo(() => cart.reduce((sum, line) => sum + line.quantity * line.pricePerPerson, 0), [cart]);
+  const subtotal = useMemo(() => cart.reduce((sum, line) => sum + line.quantity * line.pricePerPerson, 0), [cart]);
+  const total = applied ? applied.total : subtotal;
 
   async function pay() {
     if (!razorpayReady || !window.Razorpay) {
@@ -62,7 +111,7 @@ export default function CheckoutPage() {
       const order = await apiFetch("/bookings", {
         method: "POST",
         token,
-        body: { items: cart.map(({ gameKey, variantId, quantity }) => ({ gameKey, variantId, quantity })) },
+        body: { items: cartItems(cart), offerCode: applied?.offer.code },
       });
 
       const razorpay = new window.Razorpay({
@@ -96,7 +145,14 @@ export default function CheckoutPage() {
       });
       razorpay.open();
     } catch (paymentError) {
-      setError(paymentError.message || "Could not start payment. Please try again.");
+      // e.g. the offer ran out between applying it and paying: drop it so the customer sees the real price.
+      if (applied && (paymentError.status === 409 || paymentError.status === 404)) {
+        setApplied(null);
+        setOfferError(paymentError.message);
+        setError("The offer could not be used. Please check the new total and pay again.");
+      } else {
+        setError(paymentError.message || "Could not start payment. Please try again.");
+      }
       setPaying(false);
     }
   }
@@ -159,9 +215,66 @@ export default function CheckoutPage() {
           ))}
         </div>
 
+        <section className="checkout-offers" aria-label="Offers and coupons">
+          <div className="checkout-summary-heading"><span>OFFERS &amp; COUPONS</span>{applied && <i>Applied</i>}</div>
+          {applied ? (
+            <div className="co-applied">
+              <span className="co-applied-icon">%</span>
+              <div>
+                <strong>{applied.offer.code} applied</strong>
+                <small>You save ₹{applied.discount.toFixed(0)} · {applied.offer.title}</small>
+              </div>
+              <button type="button" onClick={removeOffer}>Remove</button>
+            </div>
+          ) : (
+            <>
+              <form
+                className="co-code"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyOffer(codeInput);
+                }}
+              >
+                <input
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/\s/g, "").slice(0, 20))}
+                  placeholder="Enter coupon code"
+                  aria-label="Coupon code"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <button type="submit" disabled={!codeInput || applyingCode !== null}>
+                  {applyingCode && applyingCode === codeInput.trim() ? "…" : "Apply"}
+                </button>
+              </form>
+              {offers.length > 0 && (
+                <div className="co-list">
+                  {offers.map((o) => (
+                    <div key={o.code} className="co-offer">
+                      <div>
+                        <strong>{o.title}</strong>
+                        <small>{o.description || o.summary}</small>
+                        <code>{o.code}</code>
+                      </div>
+                      <button type="button" onClick={() => applyOffer(o.code)} disabled={applyingCode !== null}>
+                        {applyingCode === o.code ? "…" : "Apply"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {offerError && <p className="co-error" role="alert">{offerError}</p>}
+        </section>
+
         <section className="checkout-summary">
           <div className="checkout-summary-heading"><span>ORDER SUMMARY</span><i>{totalTickets} {totalTickets === 1 ? "ticket" : "tickets"}</i></div>
-          <div><span>Ticket subtotal</span><strong>₹{total.toFixed(0)}</strong></div>
+          <div><span>Ticket subtotal</span><strong>₹{subtotal.toFixed(0)}</strong></div>
+          {applied && (
+            <div className="co-discount-line"><span>Offer ({applied.offer.code})</span><strong>−₹{applied.discount.toFixed(0)}</strong></div>
+          )}
           <div><span>Booking fee</span><strong className="checkout-free">FREE</strong></div>
           <div className="checkout-summary-total"><span><strong>Total payable</strong><small>Inclusive of all taxes</small></span><b>₹{total.toFixed(0)}</b></div>
         </section>

@@ -33,6 +33,11 @@ const NAV_ITEMS = [
     icon: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   },
   {
+    href: "/admin/offers",
+    label: "Offers",
+    icon: "M9 15 15 9M9.5 9.5h.01M14.5 14.5h.01M3 12l2-2V6a1 1 0 0 1 1-1h4l2-2 2 2h4a1 1 0 0 1 1 1v4l2 2-2 2v4a1 1 0 0 1-1 1h-4l-2 2-2-2H6a1 1 0 0 1-1-1v-4l-2-2Z",
+  },
+  {
     href: "/admin/activities",
     label: "Activities",
     icon: "M4 20 10 9l4 6 2-3 4 8H4ZM15 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
