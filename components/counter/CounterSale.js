@@ -27,7 +27,7 @@ export default function CounterSale({ token }) {
     setLoadError("");
     try {
       const data = await apiFetch("/games");
-      setGames(data.games);
+      setGames(data.games.filter((g) => g.status !== "coming_soon")); // not bookable yet
     } catch (err) {
       setLoadError(err.message || "Could not load activities");
     }

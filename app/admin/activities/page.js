@@ -4,16 +4,68 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { getAdminToken } from "@/lib/auth";
 
+const EMPTY_ACTIVITY = { name: "", pricePerPerson: "", imageUrl: "", status: "live", badge: "", minAge: "", description: "" };
+
+// Shared form → API body. A coming-soon activity can be saved without a price yet.
+function activityBody(form) {
+  return {
+    name: form.name.trim(),
+    pricePerPerson: form.pricePerPerson === "" ? 0 : Number(form.pricePerPerson),
+    imageUrl: form.imageUrl.trim() || null,
+    status: form.status,
+    badge: form.badge.trim() || null,
+    minAge: form.minAge.trim() || null,
+    description: form.description.trim() || null,
+  };
+}
+
+function activityError(form) {
+  const price = form.pricePerPerson === "" ? 0 : Number(form.pricePerPerson);
+  if (!form.name.trim()) return "Name is required";
+  if (!Number.isFinite(price) || price < 0) return "Price must be a number";
+  if (form.status === "live" && price <= 0) return "A live activity needs a price per person (or set it to Coming soon)";
+  return "";
+}
+
+// Status + the details shown on the public home page's ride cards.
+function HomePageFields({ form, setForm, idPrefix }) {
+  return (
+    <>
+      <div className="field">
+        <label className="label" htmlFor={`${idPrefix}-status`}>Status</label>
+        <select id={`${idPrefix}-status`} className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+          <option value="live">Live: customers can book</option>
+          <option value="coming_soon">Coming soon: shown, not bookable</option>
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="field">
+          <label className="label" htmlFor={`${idPrefix}-badge`}>Badge</label>
+          <input id={`${idPrefix}-badge`} className="input" placeholder="e.g. Most loved" maxLength={30} value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor={`${idPrefix}-age`}>Min. age</label>
+          <input id={`${idPrefix}-age`} className="input" placeholder="e.g. 8+" maxLength={10} value={form.minAge} onChange={(e) => setForm({ ...form, minAge: e.target.value })} />
+        </div>
+      </div>
+      <div className="field">
+        <label className="label" htmlFor={`${idPrefix}-desc`}>Description (home page)</label>
+        <textarea id={`${idPrefix}-desc`} className="input" rows={2} maxLength={300} placeholder="One or two lines about the ride" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+      </div>
+    </>
+  );
+}
+
 export default function AdminActivitiesPage() {
   const [games, setGames] = useState(null);
 
-  const [gameForm, setGameForm] = useState({ name: "", pricePerPerson: "", imageUrl: "" });
+  const [gameForm, setGameForm] = useState(EMPTY_ACTIVITY);
   const [gameError, setGameError] = useState("");
   const [savingGame, setSavingGame] = useState(false);
   const [deletingGameId, setDeletingGameId] = useState(null);
 
   const [expandedGameId, setExpandedGameId] = useState(null);
-  const [activityForm, setActivityForm] = useState({ name: "", pricePerPerson: "", imageUrl: "" });
+  const [activityForm, setActivityForm] = useState(EMPTY_ACTIVITY);
   const [activityError, setActivityError] = useState("");
   const [savingActivity, setSavingActivity] = useState(false);
   const [variantForm, setVariantForm] = useState({ mode: "single", minutes: "", packageName: "", pricePerPerson: "", weekendPrice: "" });
@@ -34,9 +86,9 @@ export default function AdminActivitiesPage() {
   async function submitGame(e) {
     e.preventDefault();
     setGameError("");
-    const price = Number(gameForm.pricePerPerson);
-    if (!gameForm.name.trim() || !Number.isFinite(price) || price <= 0) {
-      setGameError("Name and a positive price per person are required");
+    const problem = activityError(gameForm);
+    if (problem) {
+      setGameError(problem);
       return;
     }
     setSavingGame(true);
@@ -44,9 +96,9 @@ export default function AdminActivitiesPage() {
       await apiFetch("/games", {
         method: "POST",
         token: getAdminToken(),
-        body: { name: gameForm.name.trim(), pricePerPerson: price, imageUrl: gameForm.imageUrl.trim() || null },
+        body: activityBody(gameForm),
       });
-      setGameForm({ name: "", pricePerPerson: "", imageUrl: "" });
+      setGameForm(EMPTY_ACTIVITY);
       loadGames();
     } catch (err) {
       setGameError(err.message || "Could not add activity");
@@ -83,8 +135,12 @@ export default function AdminActivitiesPage() {
     if (opening) {
       setActivityForm({
         name: game.name,
-        pricePerPerson: String(game.price_per_person),
+        pricePerPerson: Number(game.price_per_person) > 0 ? String(game.price_per_person) : "",
         imageUrl: game.image_url || "",
+        status: game.status || "live",
+        badge: game.badge || "",
+        minAge: game.min_age || "",
+        description: game.description || "",
       });
     }
     setActivityError("");
@@ -96,9 +152,9 @@ export default function AdminActivitiesPage() {
   async function saveActivity(e, game) {
     e.preventDefault();
     setActivityError("");
-    const price = Number(activityForm.pricePerPerson);
-    if (!activityForm.name.trim() || !Number.isFinite(price) || price <= 0) {
-      setActivityError("Name and a positive base price are required");
+    const problem = activityError(activityForm);
+    if (problem) {
+      setActivityError(problem);
       return;
     }
 
@@ -107,11 +163,7 @@ export default function AdminActivitiesPage() {
       await apiFetch(`/games/${game.id}`, {
         method: "PATCH",
         token: getAdminToken(),
-        body: {
-          name: activityForm.name.trim(),
-          pricePerPerson: price,
-          imageUrl: activityForm.imageUrl.trim() || null,
-        },
+        body: activityBody(activityForm),
       });
       await loadGames();
     } catch (err) {
@@ -225,6 +277,7 @@ export default function AdminActivitiesPage() {
               onChange={(e) => setGameForm({ ...gameForm, imageUrl: e.target.value })}
             />
           </div>
+          <HomePageFields form={gameForm} setForm={setGameForm} idPrefix="new-activity" />
           {gameError && <p className="error-text">{gameError}</p>}
           <button className="btn" type="submit" disabled={savingGame}>
             {savingGame ? "Saving..." : "Add activity"}
@@ -252,11 +305,16 @@ export default function AdminActivitiesPage() {
                       />
                     )}
                     <div>
-                      <h3 style={{ fontSize: "0.95rem" }}>{g.name}</h3>
+                      <h3 style={{ fontSize: "0.95rem" }}>
+                        {g.name}
+                        {g.status === "coming_soon" && <span className="activity-soon">Coming soon</span>}
+                      </h3>
                       <p className="muted" style={{ margin: 0 }}>
                         {g.variants.length > 0
                           ? `${g.variants.length} pricing tier${g.variants.length > 1 ? "s" : ""}`
-                          : `₹${Number(g.price_per_person).toFixed(0)} / person`}
+                          : Number(g.price_per_person) > 0
+                            ? `₹${Number(g.price_per_person).toFixed(0)} / person`
+                            : "No price yet"}
                       </p>
                     </div>
                   </div>
@@ -304,7 +362,7 @@ export default function AdminActivitiesPage() {
                           id={`activity-price-${g.id}`}
                           className="input"
                           type="number"
-                          min="0.01"
+                          min="0"
                           step="0.01"
                           value={activityForm.pricePerPerson}
                           onChange={(e) => setActivityForm({ ...activityForm, pricePerPerson: e.target.value })}
@@ -321,6 +379,7 @@ export default function AdminActivitiesPage() {
                           onChange={(e) => setActivityForm({ ...activityForm, imageUrl: e.target.value })}
                         />
                       </div>
+                      <HomePageFields form={activityForm} setForm={setActivityForm} idPrefix={`activity-${g.id}`} />
                       {activityError && <p className="error-text">{activityError}</p>}
                       <button className="btn" type="submit" disabled={savingActivity}>
                         {savingActivity ? "Saving changes…" : "Save activity details"}
