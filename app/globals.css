@@ -673,3 +673,9 @@ a.booking-card:active { transform: scale(.985); box-shadow: 0 4px 14px #52200d0c
 .native-google-btn { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid #e5cfc5; border-radius: 999px; background: #fff; color: #3c4043; font-size: .95rem; font-weight: 700; cursor: pointer; }
 .native-google-btn:active { background: #fff7f3; }
 .native-google-btn:disabled { opacity: .75; cursor: wait; }
+
+/* Worker login status on Admin → Workers */
+.worker-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #eef0ec; color: var(--color-ink-muted); font-size: 0.75rem; font-weight: 700; }
+.worker-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a3a8a4; }
+.worker-status.on { background: #e6f6ec; color: #17803f; }
+.worker-status.on::before { background: var(--color-success); }

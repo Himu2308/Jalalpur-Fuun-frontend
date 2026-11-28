@@ -12,7 +12,7 @@ export default function AdminWorkersPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [revokingId, setRevokingId] = useState(null);
-  const [revokedId, setRevokedId] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     loadStaff();
@@ -22,11 +22,14 @@ export default function AdminWorkersPage() {
   }, []);
 
   async function loadStaff() {
+    setRefreshing(true);
     try {
       const data = await apiFetch("/staff", { token: getAdminToken() });
       setStaffList(data.staff);
     } catch (err) {
       setError(err.message || "Could not load staff list");
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -66,13 +69,13 @@ export default function AdminWorkersPage() {
     }
   }
 
-  async function revokeSessions(staffId) {
+  async function revokeSessions(worker) {
+    if (!window.confirm(`Log ${worker.uid} out of all devices? They can sign in again with their UID.`)) return;
     setError("");
-    setRevokingId(staffId);
+    setRevokingId(worker.id);
     try {
-      await apiFetch(`/staff/${staffId}/revoke`, { method: "POST", token: getAdminToken() });
-      setRevokedId(staffId);
-      setTimeout(() => setRevokedId(null), 2000);
+      await apiFetch(`/staff/${worker.id}/revoke`, { method: "POST", token: getAdminToken() });
+      setStaffList((list) => list.map((s) => (s.id === worker.id ? { ...s, active_sessions: 0 } : s)));
     } catch (err) {
       setError(err.message || "Could not revoke sessions");
     } finally {
@@ -121,7 +124,18 @@ export default function AdminWorkersPage() {
       </div>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Workers</h3>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="m-0">Workers</h3>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ width: "auto", minHeight: 32, padding: "4px 12px", fontSize: "0.8rem" }}
+            onClick={loadStaff}
+            disabled={refreshing}
+          >
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
         {!staffList && <p className="muted">Loading...</p>}
         {staffList && staffList.length === 0 && <p className="muted">No workers yet.</p>}
         {staffList && staffList.length > 0 && (
@@ -133,6 +147,7 @@ export default function AdminWorkersPage() {
                   <th>Name</th>
                   <th>Activity</th>
                   <th>Can sell</th>
+                  <th>Status</th>
                   <th></th>
                 </tr>
               </thead>
@@ -155,15 +170,26 @@ export default function AdminWorkersPage() {
                         <span />
                       </button>
                     </td>
+                    <td className="whitespace-nowrap">
+                      {s.active_sessions > 0 ? (
+                        <span className="worker-status on">
+                          Logged in{s.active_sessions > 1 ? ` · ${s.active_sessions} devices` : ""}
+                        </span>
+                      ) : (
+                        <span className="worker-status">Logged out</span>
+                      )}
+                    </td>
                     <td className="text-right">
-                      <button
-                        className="btn btn-danger"
-                        style={{ width: "auto", minHeight: 32, padding: "4px 10px", fontSize: "0.8rem", marginLeft: "auto" }}
-                        onClick={() => revokeSessions(s.id)}
-                        disabled={revokingId === s.id}
-                      >
-                        {revokedId === s.id ? "Logged out" : revokingId === s.id ? "..." : "Force logout"}
-                      </button>
+                      {s.active_sessions > 0 && (
+                        <button
+                          className="btn btn-danger"
+                          style={{ width: "auto", minHeight: 32, padding: "4px 10px", fontSize: "0.8rem", marginLeft: "auto" }}
+                          onClick={() => revokeSessions(s)}
+                          disabled={revokingId === s.id}
+                        >
+                          {revokingId === s.id ? "Logging out…" : "Force logout"}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
