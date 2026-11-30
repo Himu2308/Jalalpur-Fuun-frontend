@@ -912,3 +912,37 @@ a.booking-card:active { transform: scale(.985); box-shadow: 0 4px 14px #52200d0c
 /* Round JLP Arena badge in the home page nav */
 .lp-logo img { height: 62px; width: 62px; border-radius: 50%; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 @media (max-width: 820px) { .lp-logo img { height: 46px; width: 46px; } }
+.admin-nav-section { margin: 14px 12px 4px; color: rgba(255,255,255,.4); font-size: .62rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.admin-nav { overflow-y: auto; }
+
+/* ---------- Admin → Finance ---------- */
+.fin-kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px !important; }
+.fin-kpi small { color: var(--color-ink-muted); font-size: .75rem; font-weight: 700; }
+.fin-kpi b { font-size: 1.5rem; line-height: 1.2; }
+.fin-sub { color: var(--color-ink-muted); font-size: .7rem; }
+.fin-delta { font-size: .72rem; font-weight: 700; }
+.fin-delta.up { color: var(--color-success); }
+.fin-delta.down { color: var(--color-danger); }
+.fin-delta.flat { color: var(--color-ink-muted); font-weight: 600; }
+.fin-budget-row { display: flex; flex-direction: column; gap: 4px; }
+.fin-bar { height: 8px; border-radius: 99px; background: #efede7; overflow: hidden; }
+.fin-bar i { display: block; height: 100%; border-radius: 99px; background: #1f9d55; }
+.fin-bar i.warn { background: #d97706; }
+.fin-bar i.bad { background: var(--color-danger); }
+.fin-bar i.muted { background: #c9ccc6; }
+.fin-status { font-size: .7rem; font-weight: 700; }
+.fin-status.ok { color: #17803f; }
+.fin-status.warn { color: #9a5b00; }
+.fin-status.bad { color: #b42318; }
+.fin-status.muted { color: var(--color-ink-muted); font-weight: 600; }
+.fin-note { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #f4f4ef; color: var(--color-ink-muted); font-size: .75rem; }
+.fin-bs-head { margin: 0 0 4px; color: var(--color-ink-muted); font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.fin-bs-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--color-line); font-size: .9rem; }
+.fin-bs-line.strong { border-bottom: 0; border-top: 1.5px solid var(--color-ink); font-weight: 800; }
+.fin-bs-check { padding: 10px 12px; border-radius: 12px; font-size: .82rem; font-weight: 700; }
+.fin-bs-check.ok { background: #e6f6ec; color: #17803f; }
+.fin-bs-check.warn { background: #fff4e0; color: #9a5b00; }
+.fin-bs-check.bad { background: #fdecea; color: #b42318; }
+
+/* Grid children with charts must be allowed to shrink, or Chart.js canvases push past their card. */
+.admin-content .grid > .card { min-width: 0; }

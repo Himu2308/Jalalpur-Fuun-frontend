@@ -52,6 +52,28 @@ const NAV_ITEMS = [
     label: "Attendance",
     icon: "M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM9 15l2 2 4-4",
   },
+  { section: "Finance" },
+  {
+    href: "/admin/finance",
+    label: "Finance dashboard",
+    icon: "M4 19V5M4 19h16M7 15l4-4 3 3 5-6",
+  },
+  {
+    href: "/admin/finance/expenses",
+    label: "Expenses & income",
+    icon: "M4 6h16v12H4zM4 10h16M8 15h3",
+  },
+  {
+    href: "/admin/finance/budget",
+    label: "Budget",
+    icon: "M12 3a9 9 0 1 0 9 9h-9V3ZM15 3.5A9 9 0 0 1 20.5 9H15V3.5Z",
+  },
+  {
+    href: "/admin/finance/balance-sheet",
+    label: "Balance sheet",
+    icon: "M12 4v16M5 8h14M5 8l-2 6a3 3 0 0 0 6 0L7 8M19 8l-2 6a3 3 0 0 0 6 0l-2-6M8 20h8",
+  },
+  { section: "Records" },
   {
     href: "/admin/scans",
     label: "Scan history",
@@ -162,7 +184,10 @@ export default function AdminLayout({ children }) {
   if (authed === null) return null;
   if (!authed) return <AdminLogin onLoggedIn={() => setAuthed(true)} />;
 
-  const current = NAV_ITEMS.find((item) => pathname.startsWith(item.href));
+  // Longest matching link wins, so /admin/finance/budget highlights "Budget", not "Finance dashboard".
+  const current = NAV_ITEMS.filter((item) => item.href && pathname.startsWith(item.href)).sort(
+    (a, b) => b.href.length - a.href.length
+  )[0];
 
   return (
     <div className="admin-shell">
@@ -177,7 +202,10 @@ export default function AdminLayout({ children }) {
         </div>
 
         <nav className="admin-nav">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.map((item) =>
+            item.section ? (
+              <p key={item.section} className="admin-nav-section">{item.section}</p>
+            ) : (
             <Link
               key={item.href}
               href={item.href}
@@ -186,7 +214,8 @@ export default function AdminLayout({ children }) {
               <NavIcon d={item.icon} />
               {item.label}
             </Link>
-          ))}
+            )
+          )}
         </nav>
 
         <button className="admin-nav-item admin-logout" onClick={logout}>
